@@ -1,0 +1,16 @@
+{
+  "name": "cuet-engine",
+  "version": "1.0.0",
+  "description": "Web based 2D Game engine",
+  "main": "index.ts",
+  "scripts": {
+    "build": "tsc && npm run build:cp-public",
+    "build:cp-public": "cp ./public/** ./dist",
+    "type": "tsc --noEmit"
+  },
+  "author": "MadCoderme",
+  "license": "ISC",
+  "devDependencies": {
+    "typescript": "^5.9.2"
+  }
+}

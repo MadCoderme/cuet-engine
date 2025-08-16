@@ -1,0 +1,197 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <title>teJS Playground</title>
+</head>
+<script src="./index.js" type="module"></script>
+<body>
+    <canvas height="500" width="600" id ="canvas"></canvas>
+</body>
+
+<script type="module">
+    import { Scene } from './index.js'
+
+    const canvas = document.getElementById('canvas')
+    const scene = Scene(canvas, { background: '#70c5ce' })
+
+    const gravity = 0.2
+    const jumpStrength = -5
+    const pipeGap = 120
+    const pipeWidth = 60
+    let score = 0
+    let gameOver = false
+
+
+    const bg = scene.newSprite({
+        x: 0,
+        y: 0,
+        w: canvas.width,
+        h: canvas.height,
+        texture: scene.newTexture('https://framerusercontent.com/images/OFtVkJDGzvUrWhOyI34EOpHcdA.png')
+    })
+
+    // Bird
+    const bird = scene.newSprite({
+        x: 80,
+        y: canvas.height / 2,
+        w: 45,
+        h: 30,
+        texture: scene.newTexture('https://www.pngkey.com/png/full/325-3257134_flappy-bird-flappy-bird-sprite-png.png')
+    })
+
+    // Score text
+    const scoreText = scene.newText({
+        text: `Score: 0`,
+        x: 20,
+        y: 40,
+        color: 'white',
+        font: '24px Arial'
+    })
+
+    // Restart text (hidden until game over)
+    const restartText = scene.newText({
+        text: ``,
+        x: canvas.width / 2 - 200,
+        y: canvas.height / 2,
+        color: 'white',
+        font: '28px Arial'
+    })
+
+    let pipes = []
+
+    // Pipe spawner
+    const spawnPipe = () => {
+    if (gameOver) return
+    const topHeight = Math.random() * (canvas.height - pipeGap - 100) + 50
+    const bottomY = topHeight + pipeGap
+    const bottomHeight = canvas.height - bottomY
+
+    const topPipe = scene.newRect({
+        x: canvas.width,
+        y: 0,
+        w: pipeWidth,
+        h: topHeight,
+        color: '#98f542'
+    })
+    const bottomPipe = scene.newRect({
+        x: canvas.width,
+        y: bottomY,
+        w: pipeWidth,
+        h: bottomHeight,
+        color: '#98f542'
+    })
+
+    topPipe.moveWithVelocity(-2, 0)
+    bottomPipe.moveWithVelocity(-2, 0)
+
+    // ✅ enable collisions
+    scene.enableCollision(bird, topPipe)
+    scene.enableCollision(bird, bottomPipe)
+
+    pipes.push(topPipe, bottomPipe)
+
+    // cleanup off-screen pipes
+    const interval = setInterval(() => {
+        const t = topPipe.getObjectProperties()
+        if (!t || t.x + t.w < 0) {
+            topPipe.destroyObject()
+            bottomPipe.destroyObject()
+            pipes = pipes.filter(p => p !== topPipe && p !== bottomPipe)
+            clearInterval(interval)
+        }
+    }, 2000)
+}
+setInterval(() => {
+    if (!gameOver) {
+        spawnPipe()
+    }
+}, 2000)
+// ✅ global collision handler
+document.addEventListener('collision', (e) => {
+    if (gameOver) return
+    const { obj1, obj2 } = e.detail
+    if (obj1 === bird.getIndex() || obj2 === bird.getIndex()) {
+        endGame()
+    }
+})
+
+    // Flap handler
+    const flap = () => {
+        if (gameOver) return
+        const obj = bird.getObjectProperties()
+        if (!obj) return
+        obj.vy = jumpStrength
+    }
+    scene.handleKey(' ', flap)
+    canvas.addEventListener('click', flap)
+
+    // Game loop
+    const update = () => {
+        if (gameOver) return
+
+        const b = bird.getObjectProperties()
+        if (!b) return
+
+        // Apply gravity
+        if (b.vy == null) b.vy = 0
+        b.vy += gravity
+        b.y += b.vy
+
+        // Ground / ceiling
+        if (b.y + b.h > canvas.height || b.y < 0) {
+            endGame()
+            return
+        }
+
+        // Pipe collision
+        for (let i = 0; i < pipes.length; i++) {
+            const p = pipes[i].getObjectProperties()
+            if (!p) continue
+
+            if (
+                b.x < p.x + p.w &&
+                b.x + b.w > p.x &&
+                b.y < p.y + p.h &&
+                b.y + b.h > p.y
+            ) {
+                endGame()
+                return
+            }
+        }
+
+        // Scoring
+        pipes.forEach((p, idx) => {
+            const po = p.getObjectProperties()
+            if (po && !po.scored && po.x + po.w < b.x) {
+                if (idx % 2 === 0) { // count only one pipe of the pair
+                    score++
+                    const st = scoreText.getObjectProperties()
+                    if (st) st.text = `Score: ${score}`
+                }
+                po.scored = true
+            }
+        })
+
+        requestAnimationFrame(update)
+    }
+    requestAnimationFrame(update)
+
+    // End game
+    const endGame = () => {
+        gameOver = true
+        restartText.getObjectProperties().text = "Game Over! Press R to Restart"
+    }
+
+    // Restart
+    const restart = () => {
+        if (!gameOver) return
+        location.reload() // easiest reset
+    }
+    scene.handleKey('r', restart)
+
+
+
+</script>
+
+</html>
